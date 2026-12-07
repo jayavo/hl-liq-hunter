@@ -360,10 +360,23 @@ class Engine:
             await self.flatten("manual")
         log.info("control: %s", action)
 
+    async def _heartbeat_loop(self) -> None:
+        """Log one line every 2 minutes so the LOG panel and journal show the engine is alive."""
+        while not self.stop.is_set():
+            try:
+                await asyncio.wait_for(self.stop.wait(), timeout=120)
+                return
+            except asyncio.TimeoutError:
+                pass
+            n_pos = sum(len(v) for v in self.tracker.by_coin.values())
+            bands = sum(1 for c in self.snapshot()["coins"] if c.get("long") or c.get("short"))
+            log.info("alive: %d wallets checked, %d open positions tracked, %d coins with clusters, %d refreshes",
+                     len(self.tracker.addrs), n_pos, bands, self.tracker.refreshes)
+
     # ------------------------------------------------------------------ run
     async def run(self) -> None:
         log.info("liqhunter starting in %s mode%s", self.mode.upper(), " (DEMO data)" if self.demo else "")
-        tasks = [self._tick_loop(), self._heat_loop()]
+        tasks = [self._tick_loop(), self._heat_loop(), self._heartbeat_loop()]
         runner = None
         try:
             runner = await self._status_server()

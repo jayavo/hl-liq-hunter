@@ -75,6 +75,10 @@ class Desk(App):
     #trades { column-span: 2; }
     #log { column-span: 2; }
     #status { dock: top; height: 1; background: #1b1728; color: #d8d3ea; padding: 0 1; }
+    /* phone / short terminals: give the map, chart and board the room, squeeze the log */
+    Screen.short Grid#desk { grid-rows: 9 2fr 1fr 6; }
+    Screen.short #trades { column-span: 3; }
+    Screen.short #log { display: none; }
     """
     BINDINGS = [
         Binding("q", "quit", "quit"),
@@ -108,7 +112,14 @@ class Desk(App):
             yield Panel("LOG", id="log")
         yield Footer()
 
+    def _fit(self) -> None:
+        self.screen.set_class(self.size.height < 45, "short")
+
+    def on_resize(self, event) -> None:
+        self._fit()
+
     def on_mount(self) -> None:
+        self._fit()
         self.set_interval(1.0, self.refresh_desk)
         self.call_later(self.refresh_desk)
 
