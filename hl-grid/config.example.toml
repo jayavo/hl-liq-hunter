@@ -1,0 +1,31 @@
+# hl-grid settings. Copy to config.toml (the installer does this) and restart after edits:
+#   systemctl restart hlgrid
+#
+# PAPER mode by default: orders are simulated against the live Hyperliquid trade stream.
+# A paper buy only fills when a real trade prints BELOW its price (we assume we are last in the queue).
+
+mode = "paper"          # "paper" or "live" (live also needs HL_SECRET_KEY + HL_ACCOUNT_ADDRESS in .env)
+status_port = 8795      # local port the dashboard reads (liqhunter 8787, pk-arb 8790, sure-bets 8791, funding 8793; demo uses +1)
+
+[grid]
+coin = "ETH"            # any Hyperliquid perp; run `gridprobe BTC ETH SOL HYPE` to compare
+levels_per_side = 6     # resting orders below and above price = max inventory in levels
+spacing_pct = 0.35      # gap between levels; must beat 2 x maker fee (0.03%)
+order_usd = 20          # notional per level (Hyperliquid minimum is $10)
+stop_beyond_levels = 1  # close everything when price runs this many gaps past the last level
+
+[risk]
+cooldown_min = 30       # pause after a stop-out before re-arming at the new price
+trend_window_min = 60   # trend filter: don't start a grid if price moved more than
+trend_max_pct = 1.2     #   this % over the last window (grids lose money in trends)
+max_daily_loss_usd = 12 # flatten and stop until 00:00 UTC once the day is down this much
+leverage = 3            # cross leverage set on the coin in live mode
+
+[fees]
+maker_pct = 0.015       # Hyperliquid base tier, grid orders are post-only so always maker
+taker_pct = 0.045       # paid on stop-outs
+stop_slippage_pct = 0.10
+
+[paper]
+start_equity = 250
+fill_rule = "through"   # "through" (conservative) or "touch" (optimistic)
