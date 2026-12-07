@@ -89,7 +89,7 @@ async def _probe(args) -> None:
         t = time.time()
         try:
             p = await f.poly_markets()
-            print(f"Polymarket OK  {len(p)} binary markets ({time.time() - t:.0f}s)")
+            print(f"Polymarket OK  {len(p)} binary markets of {f.poly_raw} open ({time.time() - t:.0f}s)")
         except Exception as e:  # noqa: BLE001
             print(f"Polymarket FAILED {e}")
             p = []

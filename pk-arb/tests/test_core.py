@@ -90,3 +90,48 @@ async def test_demo_engine_cycle(tmp_path):
     assert snap["counts"]["matches"] == len(eng.matches)
     assert snap["opps"]
     assert eng.ledger.cash + eng.ledger.locked <= cfg.paper.bankroll_usd + 1e-6
+
+
+def _gm(i, outcomes='["Yes", "No"]'):
+    import json as _j
+    from datetime import datetime, timedelta, timezone
+    end = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+    return {"slug": f"m{i}", "question": f"Q {i}?", "outcomes": outcomes,
+            "clobTokenIds": _j.dumps([f"y{i}", f"n{i}"]), "endDate": end, "bestBid": "0.4", "bestAsk": "0.42",
+            "enableOrderBook": True, "acceptingOrders": True, "active": True, "closed": False}
+
+
+async def test_poly_keyset_paging():
+    from pkarb.feeds import Feeds
+    f = Feeds(None)
+    calls = []
+
+    async def fake_get(url, params=None, tries=3):
+        calls.append((url, dict(params or {})))
+        page = int(params.get("after_cursor") or 0)
+        rows = [_gm(page * 100 + i) for i in range(100 if page < 2 else 37)]
+        rows[0]["outcomes"] = '["Up", "Down"]'
+        d = {"markets": rows}
+        if page < 2:
+            d["next_cursor"] = str(page + 1)
+        return d
+
+    f._get = fake_get
+    ms = await f.poly_markets()
+    assert f.poly_raw == 237 and len(ms) == 234
+    assert all(c[0].endswith("/markets/keyset") for c in calls) and len(calls) == 3
+
+
+async def test_poly_falls_back_to_offset():
+    from pkarb.feeds import Feeds
+    f = Feeds(None)
+
+    async def fake_get(url, params=None, tries=3):
+        if url.endswith("/keyset"):
+            raise RuntimeError("404")
+        off = params["offset"]
+        return [_gm(off + i) for i in range(100)] if off < 300 else []
+
+    f._get = fake_get
+    ms = await f.poly_markets()
+    assert len(ms) == 300

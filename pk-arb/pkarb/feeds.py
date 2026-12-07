@@ -60,6 +60,7 @@ class Feeds:
         self.sem = asyncio.Semaphore(6)
         self.errors = 0
         self.last_error = ""
+        self.poly_raw = 0
 
     async def _get(self, url: str, params: dict | None = None, tries: int = 3):
         for n in range(tries):
@@ -110,28 +111,59 @@ class Feeds:
                 break
         return out
 
-    async def poly_markets(self, max_pages: int = 40) -> list[Mkt]:
+    async def _poly_pages(self, max_pages: int):
+        """Yield pages of open Polymarket markets, most liquid first.
+        Uses /markets/keyset (cursor, max 100 per page); falls back to /markets offset paging."""
+        cursor = ""
+        try:
+            for _ in range(max_pages):
+                params = {"closed": "false", "limit": 100, "order": "liquidity_num", "ascending": "false"}
+                if cursor:
+                    params["after_cursor"] = cursor
+                d = await self._get(f"{GAMMA}/markets/keyset", params)
+                rows = d.get("markets", []) if isinstance(d, dict) else d
+                if rows:
+                    yield rows
+                cursor = d.get("next_cursor") if isinstance(d, dict) else None
+                if not rows or not cursor:
+                    return
+            return
+        except Exception as e:  # noqa: BLE001
+            if cursor:          # keyset worked for a while; keep what we have
+                log.warning("polymarket keyset paging stopped early: %s", e)
+                return
+            log.warning("polymarket /markets/keyset failed (%s); falling back to offset paging", e)
+        for page in range(max_pages):
+            d = await self._get(f"{GAMMA}/markets", {"active": "true", "closed": "false", "limit": 100,
+                                                     "offset": page * 100})
+            rows = d if isinstance(d, list) else d.get("data", d.get("markets", []))
+            if not rows:
+                return
+            yield rows
+
+    async def poly_markets(self, max_pages: int = 250) -> list[Mkt]:
         out: list[Mkt] = []
         horizon = time.time() + self.max_days * 86400
-        for page in range(max_pages):
-            d = await self._get(f"{GAMMA}/markets", {"active": "true", "closed": "false", "archived": "false",
-                                                     "limit": 500, "offset": page * 500})
-            rows = d if isinstance(d, list) else d.get("data", [])
-            if not rows:
-                break
+        now = time.time()
+        self.poly_raw = 0
+        async for rows in self._poly_pages(max_pages):
+            self.poly_raw += len(rows)
             for m in rows:
-                if not m.get("enableOrderBook", True) or m.get("acceptingOrders") is False:
+                if m.get("closed") or m.get("active") is False or m.get("archived"):
                     continue
-                outcomes = [str(o).lower() for o in _jlist(m.get("outcomes"))]
+                if m.get("enableOrderBook") is False or m.get("acceptingOrders") is False:
+                    continue
+                outcomes = [str(o).strip().lower() for o in _jlist(m.get("outcomes"))]
                 toks = _jlist(m.get("clobTokenIds"))
                 if outcomes != ["yes", "no"] or len(toks) != 2:
                     continue          # only plain binary YES/NO markets
                 close = _ts(m.get("endDate") or m.get("endDateIso"))
-                if close and (close > horizon or close < time.time()):
+                if close and (close > horizon or close < now - 86400):
                     continue
                 bid, ask = _f(m.get("bestBid")), _f(m.get("bestAsk"))
                 q = m.get("question") or ""
-                ev = (m.get("events") or [{}])[0] if isinstance(m.get("events"), list) else {}
+                evs = m.get("events")
+                ev = evs[0] if isinstance(evs, list) and evs else {}
                 out.append(Mkt(
                     venue="poly", key=m.get("slug") or str(m.get("id")), text=q, close_ts=close,
                     url=f"https://polymarket.com/event/{ev.get('slug') or m.get('slug', '')}",
@@ -139,8 +171,6 @@ class Feeds:
                     yes_bid=bid, liquidity=_f(m.get("liquidityNum") or m.get("liquidity")),
                     yes_token=str(toks[0]), no_token=str(toks[1]),
                 ))
-            if len(rows) < 500:
-                break
         return out
 
     # ------------------------------------------------------------------ books
