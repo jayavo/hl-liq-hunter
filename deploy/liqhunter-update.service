@@ -1,0 +1,7 @@
+[Unit]
+Description=liqhunter auto-update from GitHub
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/liqhunter/deploy/autoupdate.sh

@@ -15,6 +15,8 @@ python3 -m venv "$APP/.venv"
 "$APP/.venv/bin/pip" install -q "$APP"
 chown -R liqhunter:liqhunter "$APP"
 cp "$APP/deploy/liqhunter.service" /etc/systemd/system/liqhunter.service
+cp "$APP/deploy/liqhunter-update.service" "$APP/deploy/liqhunter-update.timer" /etc/systemd/system/
+git -C . rev-parse HEAD > "$APP/.deployed" 2>/dev/null || true
 cat > /usr/local/bin/liqdesk <<EOT
 #!/usr/bin/env bash
 # open the dashboard (q to close it; the bot keeps running)
@@ -23,8 +25,10 @@ EOT
 chmod +x /usr/local/bin/liqdesk
 systemctl daemon-reload
 systemctl enable --now liqhunter
+systemctl enable --now liqhunter-update.timer
 echo
 echo "Installed. Engine is running in PAPER mode."
 echo "  dashboard : liqdesk"
 echo "  logs      : journalctl -u liqhunter -f"
+echo "  updates   : automatic every 10 min from GitHub (journalctl -u liqhunter-update)"
 echo "  edit      : $APP/config.toml and $APP/.env, then systemctl restart liqhunter"

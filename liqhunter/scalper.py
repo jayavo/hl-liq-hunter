@@ -13,7 +13,10 @@ Pattern (order-flow continuation, the most common short-horizon edge people use 
 
 Exits:
   * take profit: a maker limit placed so that net PnL after both fees is target_net_usd.
-  * stop loss: taker exit if price moves stop_pct against us.
+  * stop loss: taker exit if price moves against us by about the same distance as the target
+    (stop_net_usd), so a loss is not much bigger than a win.
+  * breakeven: once price has gone breakeven_frac of the way to the target, the stop moves to
+    entry + fees, so a winner that turns round costs about nothing.
   * time stop: taker exit after max_hold_sec.
 
 Paper fills are conservative: a resting maker order only fills when a real trade prints
@@ -53,6 +56,7 @@ class ScalpPos:
     fees: float
     tp_px: float
     sl_px: float
+    be: bool = False     # stop already moved to breakeven
 
     def upnl(self, px: float) -> float:
         return ((px - self.entry) if self.is_long else (self.entry - px)) * self.size
@@ -113,7 +117,8 @@ class Scalper:
         if o.kind == "entry":
             tp_dist = (c.target_net_usd + 2 * fee) / o.size   # cover maker fee both ways + target
             tp = o.px + tp_dist if o.is_long else o.px - tp_dist
-            sl = o.px * (1 - c.stop_pct / 100) if o.is_long else o.px * (1 + c.stop_pct / 100)
+            sl_dist = c.stop_net_usd / o.size                    # stop distance about equal to the target
+            sl = o.px - sl_dist if o.is_long else o.px + sl_dist
             p = ScalpPos(o.coin, o.is_long, o.size, o.px, now, fee, tp, sl)
             self.pos[o.coin] = p
             self.orders[o.coin] = ScalpOrder(o.coin, not o.is_long, tp, o.size, now, "tp")
@@ -161,6 +166,13 @@ class Scalper:
             p = self.pos.get(coin)
             if p:
                 mid = m.mid or m.px
+                tp_dist = abs(p.tp_px - p.entry)
+                gain = (mid - p.entry) if p.is_long else (p.entry - mid)
+                if not p.be and gain >= c.breakeven_frac * tp_dist:
+                    # lock in: stop moves to entry + both fees, so a reversal costs ~nothing
+                    cover = p.entry * (c.maker_fee_pct + c.taker_fee_pct) / 100
+                    p.sl_px = p.entry + cover if p.is_long else p.entry - cover
+                    p.be = True
                 hit_sl = mid <= p.sl_px if p.is_long else mid >= p.sl_px
                 if hit_sl or now - p.opened >= c.max_hold_sec:
                     px = m.bids[0][0] if p.is_long else m.asks[0][0]          # taker exit at the touch
@@ -200,13 +212,14 @@ class Scalper:
         f.flow_usd = buy + sell
         f.flow = (buy - sell) / f.flow_usd if f.flow_usd else 0.0
         mid = m.mid or m.px
+        spread_ok = (m.asks[0][0] - m.bids[0][0]) / mid * 100 <= c.max_spread_pct if mid else False
         if f.ema <= 0:
             f.ema, f.ema_ts = mid, now
         else:
             a = min(1.0, (now - f.ema_ts) / c.ema_sec)
             f.ema += (mid - f.ema) * a
             f.ema_ts = now
-        enough = f.flow_usd >= c.min_flow_usd
+        enough = f.flow_usd >= c.min_flow_usd and spread_ok
         if enough and f.imb >= c.min_imbalance and f.flow >= c.min_flow_ratio and mid > f.ema:
             f.signal = "long"
         elif enough and f.imb <= -c.min_imbalance and f.flow <= -c.min_flow_ratio and mid < f.ema:
