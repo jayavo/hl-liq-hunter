@@ -1,0 +1,21 @@
+[Unit]
+Description=Hyperliquid funding-rate bot (headless engine)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fundbot
+WorkingDirectory=/opt/fundbot
+EnvironmentFile=/opt/fundbot/.env
+ExecStart=/opt/fundbot/.venv/bin/fundbot run --headless -c /opt/fundbot/config.toml
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/fundbot
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
