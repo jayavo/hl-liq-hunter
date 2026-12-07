@@ -55,3 +55,12 @@ mode = "paper"              # "paper" (simulated) or "live"
 slippage_pct = 0.5
 taker_fee_pct = 0.045
 paper_balance_usd = 250
+
+[scalper]                   # micro-scalper, PAPER ONLY, own $250 balance (see liqhunter/scalper.py)
+enabled = true
+coins = ["BTC", "ETH", "SOL", "HYPE"]
+notional_usd = 1000         # per trade ($100 margin at 10x)
+target_net_usd = 1.30       # take profit = both fees + this (about GBP 1)
+stop_pct = 0.20             # taker stop
+max_hold_sec = 120
+max_daily_loss_usd = 40

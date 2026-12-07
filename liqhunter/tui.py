@@ -63,9 +63,9 @@ class Desk(App):
     CSS = """
     Screen { background: #0b0a10; }
     Grid#desk {
-        grid-size: 4 4;
+        grid-size: 4 5;
         grid-columns: 1fr 1fr 1.3fr 1.1fr;
-        grid-rows: 11 1fr 1fr 14;
+        grid-rows: 11 1fr 1fr 12 8;
         grid-gutter: 0 1;
     }
     Panel { height: 100%; width: 100%; border: round #3d3557; border-title-color: #f8a91f; border-title-style: bold; padding: 0 1; overflow: hidden; }
@@ -74,11 +74,12 @@ class Desk(App):
     #trace { column-span: 2; }
     #trades { column-span: 2; }
     #log { column-span: 2; }
+    #scalp { column-span: 4; }
     #status { dock: top; height: 1; background: #1b1728; color: #d8d3ea; padding: 0 1; }
     /* phone / short terminals: give the map, chart and board the room, squeeze the log */
-    Screen.short Grid#desk { grid-rows: 9 2fr 1fr 6; }
-    Screen.short #trades { column-span: 3; }
+    Screen.short Grid#desk { grid-size: 4 4; grid-rows: 9 2fr 1fr 8; }
     Screen.short #log { display: none; }
+    Screen.short #scalp { column-span: 2; }
     """
     BINDINGS = [
         Binding("q", "quit", "quit"),
@@ -110,6 +111,7 @@ class Desk(App):
             yield Panel("LEVERAGE STACK", id="stack")
             yield Panel("POSITIONS · TRADES", id="trades")
             yield Panel("LOG", id="log")
+            yield Panel("MICRO-SCALPER · PAPER", id="scalp")
         yield Footer()
 
     def _fit(self) -> None:
@@ -174,11 +176,45 @@ class Desk(App):
         q("#stack", Panel).update(self.r_stack(s, focus))
         q("#trades", Panel).update(self.r_trades(s))
         q("#trace", Panel).update(self.r_trace(s, q("#trace", Panel).size.height - 3))
+        sp = q("#scalp", Panel)
+        sp.update(self.r_scalp(s.get("scalp"), sp.size.width - 4))
         lg = q("#log", Panel)
         lg.update(Text("\n".join(s["logs"][-max(1, lg.size.height - 2):]), style="#9b95b3", overflow="ellipsis",
                        no_wrap=True))
 
     # ------------------------------------------------------------------ renderers
+    def r_scalp(self, sc, width: int) -> Text:
+        if not sc:
+            return Text("scalper off ([scalper] enabled = false)", style="dim")
+        t = Text(overflow="ellipsis", no_wrap=True)
+        g = lambda v: "#9be38a" if v >= 0 else "#ff5c7a"   # noqa: E731
+        n = sc["wins"] + sc["losses"]
+        t.append(f"eq ${sc['equity']:,.2f} ")
+        t.append(f"today {sc['pnl_today']:+.2f}", style=g(sc["pnl_today"]))
+        t.append(f"  {sc['trades_today']} trades  W/L {sc['wins']}/{sc['losses']}"
+                 f" ({(sc['wins'] / n * 100 if n else 0):.0f}%)  fees {sc['fees_today']:.2f}")
+        if sc["halted"]:
+            t.append(f"  HALTED: {sc['halted']}", style="bold #ff5c7a")
+        for c in sc["coins"]:
+            t.append(f"\n{c['coin']:<5}", style="bold")
+            t.append(f"imb{c['imb']:+.2f} flow{c['flow']:+.2f} ", style="#9b95b3")
+            if c["pos"]:
+                p = c["pos"]
+                t.append(f"{p['side'].upper()} ", style="bold #f8a91f")
+                t.append(f"{p['upnl']:+.2f}", style=g(p["upnl"]))
+                t.append(f" {p['age']:.0f}s", style="dim")
+            elif c["order"]:
+                t.append(f"bid/ask posted ({c['sig'] or '-'})", style="#7ad1a8")
+            elif c["sig"]:
+                t.append(f"signal {c['sig']}", style="#7ad1a8")
+            else:
+                t.append("watching", style="dim")
+        if sc["fills"]:
+            t.append("\nlast: ", style="dim")
+            for ts, coin, side, pnl, why in sc["fills"][:4]:
+                t.append(f"{coin} {pnl:+.2f} {why}  ", style=g(pnl))
+        return t
+
     def r_status(self, s, focus) -> Text:
         t = Text()
         t.append(f" {self.title_txt} ", style="bold #0b0a10 on #f8a91f")
@@ -329,7 +365,7 @@ class Desk(App):
         return t
 
     def r_chart(self, f, width: int, height: int) -> Text:
-        if not f or not f["candles"] or width < 20 or height < 6:
+        if not f or not f["candles"] or width < 10 or height < 4:
             return Text("waiting for candles…", style="dim")
         book_w = 12
         axis_w = 11

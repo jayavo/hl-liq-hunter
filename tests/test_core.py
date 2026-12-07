@@ -185,3 +185,28 @@ def test_aggressive_profile(tmp_path, monkeypatch):
     import pytest
     with pytest.raises(ValueError):
         load_config(p)
+
+
+def test_scalper_round_trip(tmp_path):
+    from liqhunter.config import ScalpCfg
+    from liqhunter.ledger import Ledger
+    from liqhunter.market import Markets
+    from liqhunter.scalper import Scalper
+    cfg = ScalpCfg(coins=["BTC"], min_flow_usd=1000)
+    mk = Markets(); m = mk.get_or_add("BTC"); m.sz_decimals = 5
+    m.set_book([(100_000.0, 5.0)] * 5, [(100_010.0, 1.0)] * 5, 2.0)
+    led = Ledger(tmp_path / "t.db")
+    s = Scalper(cfg, mk, led)
+    now = 1_000_000.0
+    s.tick(now)                       # seeds the EMA
+    m.set_book([(100_050.0, 5.0)] * 5, [(100_060.0, 1.0)] * 5, 2.0)
+    for i in range(5):
+        s.on_trade("BTC", True, 100_060.0, 0.1, now + 1)
+    s.tick(now + 1)
+    assert s.orders["BTC"].kind == "entry" and s.orders["BTC"].is_long
+    s.on_trade("BTC", False, 100_049.0, 0.01, now + 2)   # prints through our bid -> filled
+    assert "BTC" in s.pos
+    tp = s.orders["BTC"].px
+    s.on_trade("BTC", True, tp + 1, 0.01, now + 3)        # prints through our TP -> closed
+    st = led.stats("scalp")
+    assert st["trades"] == 1 and abs(st["pnl_all"] - cfg.target_net_usd) < 0.05

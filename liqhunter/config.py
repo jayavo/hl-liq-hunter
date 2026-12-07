@@ -95,6 +95,31 @@ class RiskCfg:
 
 
 @dataclass
+class ScalpCfg:
+    """Micro-scalper (paper only). See liqhunter/scalper.py."""
+    enabled: bool = True
+    coins: list[str] = field(default_factory=lambda: ["BTC", "ETH", "SOL", "HYPE"])
+    paper_balance_usd: float = 250
+    notional_usd: float = 1000            # $100 margin at 10x
+    target_net_usd: float = 1.30          # ~GBP 1 after fees
+    stop_pct: float = 0.20
+    max_hold_sec: int = 120
+    entry_timeout_sec: int = 8
+    cooldown_sec: int = 15
+    max_open: int = 2
+    book_levels: int = 5
+    min_imbalance: float = 0.25
+    flow_window_sec: int = 10
+    min_flow_usd: float = 25_000
+    min_flow_ratio: float = 0.40
+    ema_sec: float = 30
+    maker_fee_pct: float = 0.015
+    taker_fee_pct: float = 0.045
+    max_daily_loss_usd: float = 40
+    min_equity_usd: float = 150
+
+
+@dataclass
 class ExecCfg:
     mode: str = "paper"                   # "paper" or "live"
     slippage_pct: float = 0.5             # max slippage for IOC market orders
@@ -109,6 +134,7 @@ class AppCfg:
     strategy: StrategyCfg = field(default_factory=StrategyCfg)
     risk: RiskCfg = field(default_factory=RiskCfg)
     execution: ExecCfg = field(default_factory=ExecCfg)
+    scalper: ScalpCfg = field(default_factory=ScalpCfg)
     data_dir: str = "data"
     # "normal" = the post's careful rules. "aggressive" = big size, high leverage, looser entry.
     # Aggressive can lose most of the account quickly; test it in paper mode first.

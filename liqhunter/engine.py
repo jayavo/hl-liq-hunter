@@ -86,6 +86,10 @@ class Engine:
         self.equity_curve: deque = deque(maxlen=1440)
         self.stop = asyncio.Event()
         self._busy: set[str] = set()
+        self.scalper = None
+        if cfg.scalper.enabled:
+            from .scalper import Scalper
+            self.scalper = Scalper(cfg.scalper, self.markets, self.ledger)
 
     # ------------------------------------------------------------------ equity
     def realized_all(self) -> float:
@@ -118,6 +122,11 @@ class Engine:
             for t in data:
                 for u in t.get("users", []) or []:
                     self.tracker.add_address(u)
+                if self.scalper:
+                    try:
+                        self.scalper.on_trade(t["coin"], t.get("side") == "B", float(t["px"]), float(t["sz"]))
+                    except (KeyError, ValueError):
+                        pass
         elif channel == "l2Book":
             m = self.markets.get(data.get("coin"))
             if m:
@@ -275,6 +284,8 @@ class Engine:
         log.info("EXIT %s %s @ %s %s pnl %+.2f", coin, reason, fmt_px(px), "long" if p.is_long else "short", pnl)
 
     async def flatten(self, reason: str = "manual") -> None:
+        if self.scalper:
+            self.scalper.flatten()
         for coin in list(self.positions):
             await self._close(coin, reason)
 
@@ -292,6 +303,15 @@ class Engine:
             except Exception:  # noqa: BLE001
                 log.exception("tick failed")
             await asyncio.sleep(1)
+
+    async def _scalp_loop(self) -> None:
+        while not self.stop.is_set():
+            try:
+                if not self.paused:
+                    self.scalper.tick()
+            except Exception:  # noqa: BLE001
+                log.exception("scalper tick failed")
+            await asyncio.sleep(0.25)
 
     async def _heat_loop(self) -> None:
         sc = self.cfg.strategy
@@ -377,6 +397,9 @@ class Engine:
     async def run(self) -> None:
         log.info("liqhunter starting in %s mode, %s profile%s", self.mode.upper(), self.cfg.profile, " (DEMO data)" if self.demo else "")
         tasks = [self._tick_loop(), self._heat_loop(), self._heartbeat_loop()]
+        if self.scalper:
+            tasks.append(self._scalp_loop())
+            log.info("micro-scalper on (paper) for %s", ", ".join(self.cfg.scalper.coins))
         runner = None
         try:
             runner = await self._status_server()
@@ -454,4 +477,5 @@ class Engine:
                     "lev": self.cfg.risk.leverage, "margin": self.cfg.strategy.size_is_margin,
                     "profile": self.cfg.profile},
             "logs": list(self.ring.buf)[-60:],
+            "scalp": self.scalper.snapshot() if self.scalper else None,
         }

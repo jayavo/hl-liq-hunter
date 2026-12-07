@@ -59,12 +59,13 @@ class DemoMarket:
         self.px[c] = px
         self.anchor[c] = px
 
-    def _book(self, c: str) -> None:
+    def _book(self, c: str, move: float = 0.0) -> None:
         px = self.px[c]
         step = px * 0.0004
         depth = self.rng.uniform(3e6, 9e6) / 24
-        bids = [(px - step * (i + 1), depth / px * self.rng.uniform(0.5, 1.5)) for i in range(12)]
-        asks = [(px + step * (i + 1), depth / px * self.rng.uniform(0.5, 1.5)) for i in range(12)]
+        tilt = 0.4 if move > 0 else (-0.4 if move < 0 else 0.0)
+        bids = [(px - step * (i + 1), depth / px * self.rng.uniform(0.5, 1.5) * (1 + tilt)) for i in range(12)]
+        asks = [(px + step * (i + 1), depth / px * self.rng.uniform(0.5, 1.5) * (1 - tilt)) for i in range(12)]
         self.e.markets[c].set_book(bids, asks, 2.0)
 
     async def run(self, stop: asyncio.Event) -> None:
@@ -90,9 +91,17 @@ class DemoMarket:
                         self.shock[c] = (tgt, now + r.uniform(12, 25))
                 else:
                     p *= 1 + r.gauss(0, 0.0006) + (self.anchor[c] - p) / p * 0.003
+                prev = self.px[c]
                 self.px[c] = p
                 self.e.on_mark(c, p, now)
-                self._book(c)
+                self._book(c, p - prev)
+                if self.e.scalper:
+                    bias = 0.5 + (0.3 if p > prev else -0.3)
+                    m = self.e.markets[c]
+                    for _ in range(r.randint(1, 6)):
+                        buy = r.random() < bias
+                        tpx = (m.asks[0][0] if buy else m.bids[0][0]) * (1 + r.gauss(0, 0.0004))
+                        self.e.scalper.on_trade(c, buy, tpx, r.uniform(2000, 15000) / p, now)
                 m = self.e.markets[c]
                 t = int(now // 60) * 60_000
                 last = m.candles[-1] if m.candles else None
