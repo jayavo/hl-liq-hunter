@@ -3,6 +3,8 @@
 A bot that runs 24/7 on a VPS, maps where leveraged money on Hyperliquid gets liquidated, waits for a
 cascade to burn out, and then fades the move. It has a full-screen terminal dashboard.
 
+> Also in this repo: [`pk-arb/`](pk-arb/), a separate Polymarket × Kalshi arbitrage scanner (paper only).
+
 It starts in **paper mode**: it trades a simulated $250 account and sends no real orders until you turn
 live mode on (see "Going live").
 

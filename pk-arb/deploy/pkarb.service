@@ -1,0 +1,21 @@
+[Unit]
+Description=pk-arb Polymarket x Kalshi arbitrage scanner (paper)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pkarb
+WorkingDirectory=/opt/pkarb
+ExecStart=/opt/pkarb/.venv/bin/pkarb run --headless -c /opt/pkarb/config.toml
+Restart=always
+RestartSec=10
+MemoryMax=400M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/pkarb
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
