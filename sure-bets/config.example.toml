@@ -1,0 +1,44 @@
+# surebet settings. After editing: systemctl restart surebet
+
+data_dir = "data"
+status_port = 8791          # dashboard attach port (liqhunter 8787, pk-arb 8790)
+
+[api]
+# "uk" = 21 UK bookies plus the Betfair, Smarkets and Matchbook exchanges. Add "eu" for more books (doubles cost).
+regions = ["uk"]
+# h2h = match result. "totals" (over/under) and "spreads" (handicaps) find more arbs but each one adds
+# a credit to every call.
+markets = ["h2h"]
+# One call per sport, taken in turn. Fewer sports = each one is checked more often.
+# Keys: https://the-odds-api.com/sports-odds-data/sports-apis.html
+sports = ["soccer_epl", "soccer_efl_champ", "soccer_uefa_champs_league", "soccer_spain_la_liga",
+          "soccer_germany_bundesliga", "soccer_italy_serie_a", "basketball_nba", "icehockey_nhl",
+          "americanfootball_nfl"]
+monthly_credits = 500       # free Starter plan. 20K plan = 20000
+quota_reset_day = 1         # day of month your credits reset (check your Odds API account page)
+reserve_credits = 10        # never spend the last few, so betprobe still works
+min_interval_s = 60         # never call faster than this
+max_interval_s = 21600      # never wait longer than this between calls (if credits allow)
+
+[filter]
+my_books = []               # e.g. ["williamhill", "skybet", "betfair_ex_uk"]; empty = every book
+exclude_books = []
+min_profit_pct = 0.3        # show arbs from this % profit (after commission)
+suspicious_pct = 10.0       # above this it is flagged: usually a price error the bookie will void
+max_quote_age_s = 900       # ignore prices the bookie hasn't updated for this long
+include_live = false        # in-play odds move too fast for this data feed
+include_lay = true          # back at a bookie + lay on an exchange
+hours_ahead = 72            # only events starting within this many hours
+
+[stake]
+total = 100.0               # money per arb across all legs (GBP)
+round_to = 1.0              # round each bookie stake to this, odd stakes like £37.42 get accounts flagged
+
+[alerts]
+telegram = true             # needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in .env
+min_profit_pct = 1.0
+
+[commission]                # exchange commission on net winnings; edit to your real rate
+betfair_ex_uk = 0.05
+smarkets = 0.02
+matchbook = 0.02
