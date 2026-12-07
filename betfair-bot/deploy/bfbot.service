@@ -1,0 +1,21 @@
+[Unit]
+Description=bfbot Betfair Exchange pre-off trading bot (paper unless LIVE_TRADING is set)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bfbot
+WorkingDirectory=/opt/bfbot
+ExecStart=/opt/bfbot/.venv/bin/bfbot run --headless -c /opt/bfbot/config.toml
+Restart=always
+RestartSec=10
+MemoryMax=300M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/bfbot
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

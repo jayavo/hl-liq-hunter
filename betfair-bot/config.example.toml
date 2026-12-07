@@ -1,0 +1,46 @@
+# Betfair Exchange bot settings. After editing: systemctl restart bfbot
+# Money is in GBP. Everything here is paper (pretend) money unless BOTH:
+#   mode = "live"  below  AND  LIVE_TRADING=I_UNDERSTAND  in /opt/bfbot/.env
+mode = "paper"
+status_port = 8797          # local-only port the dashboard uses (demo uses +1)
+poll_s = 1.0                # seconds between price checks
+commission = 0.05           # Betfair commission on net winnings per market (UK base 5%)
+
+[markets]
+countries = ["GB", "IE"]
+market_types = ["WIN"]
+event_type_id = "7"         # 7 = horse racing, 4339 = greyhounds
+min_runners = 5
+max_markets = 3             # how many races to trade at once (the ones nearest the off)
+min_matched = 20000         # skip races with less than this matched (needs a live key to see)
+
+[strategy]
+# Pre-off scalping: when a horse's price is moving and the money in the queue agrees,
+# take the price, then sit a closing order a couple of ticks better. Close at a loss if it turns.
+window_start_s = 600        # start 10 min before the scheduled off
+entry_stop_s = 90           # no new trades in the last 90 s
+exit_before_off_s = 45      # get flat 45 s before the off; never hold a bet in-play
+min_price = 2.0
+max_price = 8.0
+max_spread_ticks = 1
+lookback_s = 20
+momentum_ticks = 2
+wom_min = 0.25
+min_level_size = 50
+target_ticks = 2
+stop_ticks = 2
+max_hold_s = 90
+cooldown_s = 30
+max_trades_per_market = 6
+
+[risk]
+stake = 5.0                 # per trade
+max_liability = 40.0
+max_open_trades = 3
+daily_loss_limit = 25.0     # the bot stops opening trades for the day after losing this
+min_stake = 1.0
+exit_slippage_ticks = 3
+
+[paper]
+fill = "through"            # "through" = closing orders fill only once the price passes them (strict)
+                            # "touch"   = they fill when the price just reaches them (optimistic)
