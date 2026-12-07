@@ -1,0 +1,11 @@
+# Hand-checked pairs. READ BOTH RULEBOOKS before confirming: the same headline can
+# settle differently (sources, deadlines, "by" vs "on", ties, cancellations).
+#
+# [[pair]]
+# poly_slug = "will-the-fed-cut-rates-in-december-2026"   # from the polymarket.com URL
+# kalshi_ticker = "KXFEDDECISION-26DEC-C25"
+# invert = false      # true if Poly YES means Kalshi NO
+#
+# [[block]]           # stop a wrong automatic match
+# poly_slug = "..."
+# kalshi_ticker = "..."

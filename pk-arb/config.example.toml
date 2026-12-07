@@ -1,0 +1,28 @@
+# pk-arb config. Paper mode only: there is no live order code in this bot.
+data_dir = "data"
+status_port = 8790            # local-only status API for `pkarb tui` (liqhunter uses 8787)
+
+[scan]
+catalog_every_s = 300         # re-download both market lists
+quote_every_s = 20            # re-price matched pairs from the order books
+max_books_per_cycle = 40      # order-book fetches per cycle (be polite to the APIs)
+screen_gross_max = 1.03       # only fetch books when listing prices say YES+NO < this
+max_days_to_close = 400       # ignore markets resolving further out than this
+
+[match]
+min_score = 0.62              # 0..1 title similarity needed for an automatic match
+max_close_gap_days = 10       # close dates on both sides must be this close
+pairs_file = "pairs.toml"     # your hand-confirmed / blocked pairs (optional)
+auto_trade_unconfirmed = true # paper-trade auto matches too (flagged "auto" in the ledger)
+
+[fees]
+kalshi_taker_rate = 0.07      # fee = ceil(rate * C * p * (1-p)) to the cent, per order
+poly_taker_rate = 0.05        # Polymarket: C * rate * p * (1-p); 0.04-0.07 by category, 0 geopolitics
+gas_and_transfer_usd = 0.0    # optional fixed cost per arb (bridging, withdrawals)
+
+[paper]
+bankroll_usd = 315.0          # about GBP 250
+max_per_arb_pct = 10.0        # max % of bankroll in one pair
+min_edge_pct = 1.5            # net profit / cost needed after fees
+min_apr_pct = 10.0            # skip if the edge, annualised over the lock-up, is below this
+min_contracts = 5
