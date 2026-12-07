@@ -6,6 +6,8 @@ cascade to burn out, and then fades the move. It has a full-screen terminal dash
 It starts in **paper mode**: it trades a simulated $250 account and sends no real orders until you turn
 live mode on (see "Going live").
 
+Also in this repo: [`sure-bets/`](sure-bets/README.md), a UK bookmaker sure-bet (arbitrage) scanner (alerts only).
+
 ## How it works
 
 Hyperliquid runs its own liquidations, so the bot does not liquidate anyone. It trades around them:

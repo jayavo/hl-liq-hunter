@@ -1,0 +1,21 @@
+[Unit]
+Description=surebet bookmaker arbitrage scanner (alerts only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=surebet
+WorkingDirectory=/opt/surebet
+ExecStart=/opt/surebet/.venv/bin/surebet run --headless -c /opt/surebet/config.toml
+Restart=always
+RestartSec=10
+MemoryMax=300M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/surebet
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
