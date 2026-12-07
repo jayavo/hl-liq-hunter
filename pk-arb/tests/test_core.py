@@ -135,3 +135,34 @@ async def test_poly_falls_back_to_offset():
     f._get = fake_get
     ms = await f.poly_markets()
     assert len(ms) == 300
+
+
+async def test_poly_keyset_422_on_order_then_offset_cap_keeps_rows():
+    from pkarb.feeds import Feeds
+    f = Feeds(None)
+
+    async def fake_get(url, params=None, tries=3):
+        if url.endswith("/keyset"):
+            raise RuntimeError("422")
+        if params.get("order"):
+            raise RuntimeError("422 order")
+        if params["offset"] > 2000:
+            raise RuntimeError("422 offset cap")
+        return [_gm(params["offset"] + i) for i in range(100)]
+
+    f._get = fake_get
+    ms = await f.poly_markets()
+    assert len(ms) == 2100
+
+
+async def test_poly_keyset_without_order():
+    from pkarb.feeds import Feeds
+    f = Feeds(None)
+
+    async def fake_get(url, params=None, tries=3):
+        if params.get("order"):
+            raise RuntimeError("422")
+        return {"markets": [_gm(i) for i in range(50)]}
+
+    f._get = fake_get
+    assert len(await f.poly_markets()) == 50

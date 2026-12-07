@@ -112,34 +112,49 @@ class Feeds:
         return out
 
     async def _poly_pages(self, max_pages: int):
-        """Yield pages of open Polymarket markets, most liquid first.
-        Uses /markets/keyset (cursor, max 100 per page); falls back to /markets offset paging."""
-        cursor = ""
-        try:
-            for _ in range(max_pages):
-                params = {"closed": "false", "limit": 100, "order": "liquidity_num", "ascending": "false"}
-                if cursor:
-                    params["after_cursor"] = cursor
-                d = await self._get(f"{GAMMA}/markets/keyset", params)
-                rows = d.get("markets", []) if isinstance(d, dict) else d
-                if rows:
-                    yield rows
-                cursor = d.get("next_cursor") if isinstance(d, dict) else None
-                if not rows or not cursor:
+        """Yield pages of open Polymarket markets.
+        1) /markets/keyset (cursor, 100/page), tried with and without an order param.
+        2) fallback: /markets offset paging (the server caps the offset near 2,000), most traded first.
+        Whatever was fetched before an error is kept."""
+        for order in ({"order": "volume_num", "ascending": "false"}, {}):
+            cursor, got = "", 0
+            try:
+                for _ in range(max_pages):
+                    params = {"closed": "false", "limit": 100, **order}
+                    if cursor:
+                        params["after_cursor"] = cursor
+                    d = await self._get(f"{GAMMA}/markets/keyset", params, tries=2 if not got else 3)
+                    rows = d.get("markets", []) if isinstance(d, dict) else d
+                    if rows:
+                        got += len(rows)
+                        yield rows
+                    cursor = d.get("next_cursor") if isinstance(d, dict) else None
+                    if not rows or not cursor:
+                        return
+                return
+            except Exception as e:  # noqa: BLE001
+                if got:
+                    log.warning("polymarket keyset paging stopped after %d markets: %s", got, e)
                     return
-            return
-        except Exception as e:  # noqa: BLE001
-            if cursor:          # keyset worked for a while; keep what we have
-                log.warning("polymarket keyset paging stopped early: %s", e)
+                log.warning("polymarket /markets/keyset %s failed: %s", order or "(no order)", e)
+        log.warning("falling back to /markets offset paging")
+        for order in ({"order": "volume24hr", "ascending": "false"}, {}):
+            got = 0
+            try:
+                for page in range(max_pages):
+                    d = await self._get(f"{GAMMA}/markets", {"active": "true", "closed": "false", "limit": 100,
+                                                             "offset": page * 100, **order}, tries=2)
+                    rows = d if isinstance(d, list) else d.get("data", d.get("markets", []))
+                    if not rows:
+                        return
+                    got += len(rows)
+                    yield rows
                 return
-            log.warning("polymarket /markets/keyset failed (%s); falling back to offset paging", e)
-        for page in range(max_pages):
-            d = await self._get(f"{GAMMA}/markets", {"active": "true", "closed": "false", "limit": 100,
-                                                     "offset": page * 100})
-            rows = d if isinstance(d, list) else d.get("data", d.get("markets", []))
-            if not rows:
-                return
-            yield rows
+            except Exception as e:  # noqa: BLE001
+                if got:
+                    log.info("polymarket offset paging stopped at %d markets (%s); using those", got, e)
+                    return
+                log.warning("polymarket /markets %s failed: %s", order or "(no order)", e)
 
     async def poly_markets(self, max_pages: int = 250) -> list[Mkt]:
         out: list[Mkt] = []
