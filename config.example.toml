@@ -1,0 +1,56 @@
+# Copy to config.toml and edit. Secrets do NOT go here: use .env (see .env.example).
+
+data_dir = "data"
+status_port = 8787          # local-only status API for `liqhunter tui`
+
+[network]
+testnet = false             # true = Hyperliquid testnet (practice with fake funds)
+weight_budget_per_min = 800 # Hyperliquid allows ~1200/min per IP; leave headroom
+
+[scanner]
+coins = ["BTC", "ETH", "SOL", "HYPE", "XRP", "DOGE", "SUI", "FARTCOIN"]
+max_tracked_addresses = 4000
+min_position_usd = 50000    # only track positions this big
+refresh_near_sec = 20       # re-poll positions within near_pct of liquidation this often
+refresh_far_sec = 300
+near_pct = 3.0
+seed_from_leaderboard = true
+leaderboard_top_n = 1500
+
+[strategy]
+mmr = 0.005                 # LIQ MATH maintenance margin
+band_pct = 1.0              # width of a liquidation cluster
+max_distance_pct = 6.0
+depth_range_pct = 2.0       # book depth = $ within +-2% of mid
+min_cluster_usd = 2000000
+min_pull = 0.5              # arm a cluster when pull >= this
+min_burn = 0.80             # GATE: burn >= 0.80 ...
+rate_cool_ratio = 0.25      # ... AND liq rate <= 25% of peak
+rate_window_sec = 60
+cascade_idle_sec = 180      # cascade with no liqs this long and no gate pass = skip
+pull_away_pct = 2.0         # armed cluster left behind by this much = pulled
+risk_pct = 2.0              # size = equity x 2% x tier
+tier_low = 0.5
+tier_mid = 1.0
+tier_high = 1.5
+tier_burn_split = 0.85
+tier_high_cluster_usd = 20000000
+size_is_margin = true       # size is margin; notional = size x leverage
+take_profit_pct = 1.2
+stop_loss_pct = 0.6
+max_hold_sec = 900
+
+[risk]
+max_notional_per_trade_usd = 250
+min_notional_usd = 11
+max_open_positions = 2
+leverage = 5                # isolated
+max_daily_loss_usd = 50     # halt + flatten for the rest of the UTC day
+coin_cooldown_sec = 300
+kill_switch_file = "data/KILL"   # `touch data/KILL` = flatten everything and stop entering
+
+[execution]
+mode = "paper"              # "paper" (simulated) or "live"
+slippage_pct = 0.5
+taker_fee_pct = 0.045
+paper_balance_usd = 250

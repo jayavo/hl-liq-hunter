@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "liqhunter"
+version = "0.1.0"
+description = "24/7 Hyperliquid liquidation-cascade hunter with a terminal dashboard"
+requires-python = ">=3.10"
+dependencies = [
+  "aiohttp>=3.9",
+  "websockets>=12",
+  "textual>=0.60",
+  "hyperliquid-python-sdk>=0.9",
+  "eth-account>=0.10",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+liqhunter = "liqhunter.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["liqhunter*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

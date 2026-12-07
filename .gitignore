@@ -1,0 +1,7 @@
+.env
+config.toml
+data/
+KILL
+__pycache__/
+*.egg-info/
+.venv/

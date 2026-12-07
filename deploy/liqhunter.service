@@ -1,0 +1,22 @@
+[Unit]
+Description=Hyperliquid liquidation desk (headless engine)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=liqhunter
+WorkingDirectory=/opt/liqhunter
+EnvironmentFile=/opt/liqhunter/.env
+ExecStart=/opt/liqhunter/.venv/bin/liqhunter run --headless -c /opt/liqhunter/config.toml
+Restart=always
+RestartSec=5
+# hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/liqhunter
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
