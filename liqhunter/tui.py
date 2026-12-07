@@ -184,6 +184,8 @@ class Desk(App):
         t.append(f" {self.title_txt} ", style="bold #0b0a10 on #f8a91f")
         mode = s["mode"].upper() + (" DEMO" if s["demo"] else "")
         t.append(f" {mode} ", style="bold white on red" if s["mode"] == "live" else "bold black on #7ad1a8")
+        if s.get("cfg", {}).get("profile") == "aggressive":
+            t.append(" AGGRESSIVE ", style="bold white on #c2185b")
         if s["halted"]:
             t.append(f" HALTED: {s['halted']} ", style="bold white on red")
         elif s["paused"]:

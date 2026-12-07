@@ -171,3 +171,17 @@ async def test_engine_paper_round_trip(tmp_path):
     assert st["trades"] == 1 and st["pnl_all"] > 0
     snap = eng.snapshot()
     assert snap["outcomes"]["fades"] == 1 and snap["wallet"]["trades"] == 1
+
+
+def test_aggressive_profile(tmp_path, monkeypatch):
+    from liqhunter.config import load_config
+    p = tmp_path / "c.toml"
+    p.write_text('profile = "aggressive"\n')
+    cfg = load_config(p)
+    assert cfg.risk.leverage == 20 and cfg.strategy.risk_pct == 20 and cfg.strategy.stop_loss_pct > 0
+    assert cfg.execution.mode == "paper"
+    monkeypatch.setenv("HL_SECRET_KEY", "x"); monkeypatch.setenv("HL_ACCOUNT_ADDRESS", "0xabc")
+    monkeypatch.setenv("LIQHUNTER_MODE", "live"); monkeypatch.setenv("LIQHUNTER_CONFIRM_LIVE", "yes")
+    import pytest
+    with pytest.raises(ValueError):
+        load_config(p)

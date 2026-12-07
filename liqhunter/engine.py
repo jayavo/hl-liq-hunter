@@ -375,7 +375,7 @@ class Engine:
 
     # ------------------------------------------------------------------ run
     async def run(self) -> None:
-        log.info("liqhunter starting in %s mode%s", self.mode.upper(), " (DEMO data)" if self.demo else "")
+        log.info("liqhunter starting in %s mode, %s profile%s", self.mode.upper(), self.cfg.profile, " (DEMO data)" if self.demo else "")
         tasks = [self._tick_loop(), self._heat_loop(), self._heartbeat_loop()]
         runner = None
         try:
@@ -451,6 +451,7 @@ class Engine:
             "mmr": self.cfg.strategy.mmr,
             "cfg": {"min_burn": self.cfg.strategy.min_burn, "cool": self.cfg.strategy.rate_cool_ratio,
                     "risk_pct": self.cfg.strategy.risk_pct,
-                    "lev": self.cfg.risk.leverage, "margin": self.cfg.strategy.size_is_margin},
+                    "lev": self.cfg.risk.leverage, "margin": self.cfg.strategy.size_is_margin,
+                    "profile": self.cfg.profile},
             "logs": list(self.ring.buf)[-60:],
         }

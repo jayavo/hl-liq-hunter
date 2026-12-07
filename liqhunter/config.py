@@ -110,6 +110,9 @@ class AppCfg:
     risk: RiskCfg = field(default_factory=RiskCfg)
     execution: ExecCfg = field(default_factory=ExecCfg)
     data_dir: str = "data"
+    # "normal" = the post's careful rules. "aggressive" = big size, high leverage, looser entry.
+    # Aggressive can lose most of the account quickly; test it in paper mode first.
+    profile: str = "normal"
     status_port: int = 8787               # local-only status API used by `liqhunter tui --attach`
 
     # secrets, loaded from env only
@@ -135,6 +138,24 @@ def _merge(obj, data: dict):
         raise ValueError(f"unknown config keys in [{type(obj).__name__}]: {sorted(unknown)}")
 
 
+AGGRESSIVE = {
+    "strategy": {"risk_pct": 20.0, "min_burn": 0.70, "rate_cool_ratio": 0.35, "min_pull": 0.3,
+                 "min_cluster_usd": 1_000_000, "take_profit_pct": 3.0, "stop_loss_pct": 1.2,
+                 "max_hold_sec": 1800, "size_is_margin": True},
+    "risk": {"leverage": 20, "max_open_positions": 3, "max_notional_per_trade_usd": 20_000,
+             "coin_cooldown_sec": 120},
+}
+
+
+def apply_profile(cfg: AppCfg) -> None:
+    if cfg.profile == "aggressive":
+        for section, vals in AGGRESSIVE.items():
+            for k, v in vals.items():
+                setattr(getattr(cfg, section), k, v)
+        # daily loss limit: 60% of the starting paper balance
+        cfg.risk.max_daily_loss_usd = max(cfg.risk.max_daily_loss_usd, 0.6 * cfg.execution.paper_balance_usd)
+
+
 def load_config(path: str | os.PathLike | None = None) -> AppCfg:
     cfg = AppCfg()
     if path and Path(path).exists():
@@ -144,6 +165,9 @@ def load_config(path: str | os.PathLike | None = None) -> AppCfg:
     cfg.account_address = os.environ.get("HL_ACCOUNT_ADDRESS", "")
     if os.environ.get("LIQHUNTER_MODE"):
         cfg.execution.mode = os.environ["LIQHUNTER_MODE"]
+    if os.environ.get("LIQHUNTER_PROFILE"):
+        cfg.profile = os.environ["LIQHUNTER_PROFILE"]
+    apply_profile(cfg)
     validate(cfg)
     return cfg
 
@@ -156,6 +180,10 @@ def validate(cfg: AppCfg) -> None:
             raise ValueError("live mode needs HL_SECRET_KEY and HL_ACCOUNT_ADDRESS in the environment")
         if os.environ.get("LIQHUNTER_CONFIRM_LIVE") != "yes":
             raise ValueError("live mode also needs LIQHUNTER_CONFIRM_LIVE=yes (safety latch)")
+    if cfg.profile not in ("normal", "aggressive"):
+        raise ValueError("profile must be 'normal' or 'aggressive'")
+    if cfg.live and cfg.profile == "aggressive" and os.environ.get("LIQHUNTER_CONFIRM_AGGRESSIVE") != "yes":
+        raise ValueError("aggressive profile in live mode also needs LIQHUNTER_CONFIRM_AGGRESSIVE=yes")
     r = cfg.risk
     if r.max_notional_per_trade_usd <= 0 or r.max_open_positions < 1 or r.leverage < 1:
         raise ValueError("risk limits must be positive")

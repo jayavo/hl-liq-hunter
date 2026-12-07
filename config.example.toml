@@ -1,6 +1,7 @@
 # Copy to config.toml and edit. Secrets do NOT go here: use .env (see .env.example).
 
 data_dir = "data"
+profile = "normal"          # "aggressive" = 20% margin x 20x leverage, looser entries. Paper-test it first.
 status_port = 8787          # local-only status API for `liqhunter tui`
 
 [network]
