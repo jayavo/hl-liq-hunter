@@ -1,0 +1,42 @@
+# Hyperliquid funding-rate bot. Copy to config.toml. Restart after editing:
+#   systemctl restart fundbot
+mode = "paper"            # "live" also needs keys + FUNDBOT_CONFIRM_LIVE=yes in .env
+data_dir = "data"
+status_port = 8793        # liqhunter 8787, pkarb 8790, surebet 8791
+
+[capital]
+start_usd = 250           # paper bankroll (live reads your real balances)
+max_positions = 3         # bankroll split into this many coin pairs
+leverage = 2              # short leverage: 2x keeps 1/3 of each slot as perp margin, liquidation ~+48%
+min_leg_usd = 12
+max_pct_spot_volume = 0.5
+
+[entry]
+min_apr = 10              # planned APR (blend of 24h + 3d average funding, capped at the current hour)
+min_now_apr = 5           # the current hour must still pay at least this
+max_breakeven_h = 240     # fees + spreads (~0.3%) must be earned back within 10 days
+min_spot_volume_usd = 300000
+min_open_interest_usd = 1000000
+max_price_gap_pct = 2.0
+max_spread_pct = 0.30
+
+[exit]
+min_hold_h = 48           # no churning: hold at least 2 days unless a safety exit fires
+exit_apr = 3              # close when the last `window_h` hours averaged under this APR
+window_h = 8
+rotate_margin_apr = 20    # swap the weakest pair for a coin paying 20%+ APR more
+hedge_stop_frac = 0.7     # stop on the short 70% of the way to its liquidation price
+min_liq_dist_pct = 10     # close both legs if price gets within 10% of the short's liquidation
+
+[fees]
+spot_taker_pct = 0.070    # Hyperliquid tier 0
+perp_taker_pct = 0.045
+slippage_pct = 0.5
+
+[scan]
+cycle_s = 60
+history_every_s = 600
+history_top_n = 12
+coins = []                # e.g. ["BTC", "ETH", "HYPE"] to restrict; empty = everything with spot + perp
+exclude = []
+spot_alias = { FARTCOIN = "UFART" }   # for spot tokens not named "<COIN>" or "U<COIN>" (price is double-checked)

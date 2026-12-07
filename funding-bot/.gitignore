@@ -1,0 +1,6 @@
+data/
+data-demo/
+config.toml
+.env
+__pycache__/
+*.egg-info/
